@@ -1,0 +1,45 @@
+# main 브랜치에 올리면 GitHub Pages에 자동으로 배포한다.
+# 인증키는 저장소에 두지 않고, Settings의 Secrets(TOUR_API_KEY)에서 꺼내 배포할 때만 넣는다.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site with API key
+        env:
+          TOUR_API_KEY: ${{ secrets.TOUR_API_KEY }}
+        run: |
+          if [ -z "$TOUR_API_KEY" ]; then
+            echo "::error::Secrets에 TOUR_API_KEY가 없습니다."
+            exit 1
+          fi
+          mkdir _site
+          cp -r index.html style.css i18n.js stamps.js app.js fonts _site/
+          jq -nr --arg key "$TOUR_API_KEY" '"window.TOUR_API_KEY = \($key | @json);"' > _site/config.js
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
